@@ -1,5 +1,7 @@
 # Tomato Live – Order Dispatch and Live Tracking Backend
 
+## Project Overview
+
 Tomato Live is a backend application for managing food orders, restaurant operations, delivery rider assignment, and real-time order tracking.
 
 The system supports role-based authentication, order lifecycle management, automatic rider dispatch, payment management, and live rider location updates.
@@ -10,38 +12,37 @@ The system supports role-based authentication, order lifecycle management, autom
 - Role-based access for Customers, Restaurants, Riders, and Admins.
 - Order creation with idempotency protection.
 - Restaurant order confirmation and preparation workflow.
-- Automatic rider assignment using BullMQ and Redis.
-- Nearest available rider selection using the Haversine distance formula.
+- Automatic rider dispatch using BullMQ and Redis.
+- Nearest available rider selection using Haversine distance calculation.
 - Rider pickup and delivery management.
-- REST API for order tracking.
-- Real-time GPS updates using Socket.IO.
+- Real-time rider location updates using Socket.IO.
+- Order tracking through REST APIs.
 - Payment status management.
 - Customer support ticket management.
 
 ## Technology Stack
 
-| Component | Technology |
+| Technology | Purpose |
 |---|---|
-| Runtime | Node.js |
-| Backend | Express.js |
-| Database | PostgreSQL |
-| ORM | Prisma |
-| Authentication | JWT |
-| Password Hashing | bcryptjs |
-| Job Queue | BullMQ |
-| Queue Storage | Redis |
-| Real-time Communication | Socket.IO |
-| Validation | Zod |
-| Testing | Jest, Supertest |
+| Node.js | Backend runtime |
+| Express.js | REST API framework |
+| PostgreSQL | Database |
+| Prisma ORM | Database access |
+| JWT | Authentication |
+| bcryptjs | Password hashing |
+| BullMQ | Background job processing |
+| Redis | Job queue |
+| Socket.IO | Real-time communication |
+| Zod | Request validation |
+| Jest | Automated testing |
+| Supertest | API testing |
 
 ## Project Structure
 
 ```text
 TomatoLive/
 ├── prisma/
-│   ├── migrations/
 │   └── schema.prisma
-├── scripts/
 ├── src/
 │   ├── config/
 │   ├── controllers/
@@ -49,79 +50,74 @@ TomatoLive/
 │   ├── routes/
 │   ├── services/
 │   ├── workers/
-│   ├── socket.js
-│   ├── app.js
+│   ├── sockets/
 │   └── server.js
 ├── tests/
+│   ├── auth.test.js
+│   ├── dispatch.test.js
+│   ├── order.test.js
+│   ├── payment.test.js
+│   └── server.test.js
 ├── .env.example
 ├── .gitignore
 ├── package.json
-└── README.md
+├── README.md
+└── ARCHITECTURE.md
 ```
-
-## Requirements
-
-Install the following before running the project:
-
-- Node.js
-- npm
-- PostgreSQL
-- Redis-compatible server (Redis or Memurai)
 
 ## Installation and Setup
 
-### 1. Clone the repository
+### Prerequisites
+
+- Node.js
+- PostgreSQL
+- Redis
+- npm
+
+### 1. Clone the Repository
 
 ```bash
-git clone <your-github-repository-url>
+git clone https://github.com/ramadevigali52-lab/TomatoLive.git
 cd TomatoLive
 ```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
 ```bash
 npm install
 ```
 
-### 3. Configure environment variables
+### 3. Configure Environment Variables
 
-Create a `.env` file in the project root using `.env.example` as a reference.
-
-Configure:
+Create a `.env` file in the project root using `.env.example`.
 
 ```env
 PORT=5000
 DATABASE_URL="postgresql://USERNAME:PASSWORD@localhost:5432/tomatolive"
-JWT_SECRET=your_secure_secret
-JWT_EXPIRES_IN=1d
+JWT_SECRET=replace_with_a_long_random_secret
 REDIS_URL=redis://127.0.0.1:6379
+JWT_EXPIRES_IN=1d
 ```
 
-Replace the example database credentials and JWT secret with your own values.
+Replace the example database credentials and JWT secret with your local configuration.
 
-Never commit your actual `.env` file.
-
-### 4. Configure PostgreSQL
-
-Create the PostgreSQL database and configure `DATABASE_URL` with the correct credentials.
-
-Apply database migrations:
-
-```bash
-npx prisma migrate deploy
-```
-
-Generate the Prisma Client:
+### 4. Generate Prisma Client
 
 ```bash
 npx prisma generate
 ```
 
-### 5. Start Redis
+### 5. Run Database Migrations
 
-Ensure your Redis-compatible service is running and accessible using the configured `REDIS_URL`.
+```bash
+npx prisma migrate dev
+```
 
-### 6. Start the backend
+### 6. Start Redis
+
+Make sure the Redis server is running.
+
+### 7. Start the Application
 
 Development:
 
@@ -129,7 +125,7 @@ Development:
 npm run dev
 ```
 
-Production-style start:
+Production:
 
 ```bash
 npm start
@@ -137,100 +133,96 @@ npm start
 
 The backend runs at:
 
-```text
 http://localhost:5000
-```
 
-Health check:
+### Health Check
 
-```text
+```http
 GET /api/health
 ```
 
 ## API Endpoints
 
-Base URL:
+### Authentication
 
-```text
-http://localhost:5000/api
-```
+Base route: `/api/auth`
 
-All protected endpoints require:
-
-```text
-Authorization: Bearer <JWT_TOKEN>
-```
-
-### Authentication – `/auth`
-
-| Method | Endpoint | Access |
+| Method | Endpoint | Description |
 |---|---|---|
-| POST | `/register` | Public |
-| POST | `/login` | Public |
-| GET | `/profile` | Authenticated |
-| GET | `/test` | Public |
-| GET | `/admin` | Admin |
+| POST | `/register` | Register a user |
+| POST | `/login` | Login |
+| GET | `/profile` | Get user profile |
+| GET | `/test` | Test authentication |
+| GET | `/admin` | Admin access |
 
-### Orders – `/orders`
+### Orders
 
-| Method | Endpoint | Access |
+Base route: `/api/orders`
+
+| Method | Endpoint | Description |
 |---|---|---|
-| POST | `/` | Customer |
-| GET | `/` | Admin |
-| POST | `/:id/status` | Restaurant, Rider, Admin |
+| POST | `/` | Create an order |
+| GET | `/` | Get orders |
+| POST | `/:id/status` | Update order status |
 
 Order creation requires an `Idempotency-Key` header.
 
-### Restaurants – `/restaurants`
+### Restaurants
 
-| Method | Endpoint | Access |
+Base route: `/api/restaurants`
+
+| Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | Public |
-| GET | `/:restaurantId` | Public |
-| POST | `/create` | Admin |
-| GET | `/orders` | Restaurant |
-| PATCH | `/orders/:orderId/confirm` | Restaurant |
-| PATCH | `/orders/:orderId/prepare` | Restaurant |
-| PATCH | `/orders/:orderId/ready` | Restaurant |
+| GET | `/` | Get restaurants |
+| GET | `/:restaurantId` | Get restaurant details |
+| POST | `/create` | Create restaurant |
+| GET | `/orders` | Get restaurant orders |
+| PATCH | `/orders/:orderId/confirm` | Confirm order |
+| PATCH | `/orders/:orderId/prepare` | Start preparation |
+| PATCH | `/orders/:orderId/ready` | Mark order ready |
 
-Marking an order ready triggers automatic dispatch.
+### Riders
 
-### Riders – `/riders`
+Base route: `/api/riders`
 
-| Method | Endpoint | Access |
+| Method | Endpoint | Description |
 |---|---|---|
-| POST | `/assign` | Admin |
-| GET | `/orders` | Rider |
-| PATCH | `/orders/:orderId/pickup` | Rider |
-| PATCH | `/orders/:orderId/deliver` | Rider |
+| POST | `/assign` | Assign rider |
+| GET | `/orders` | Get rider orders |
+| PATCH | `/orders/:orderId/pickup` | Mark order picked up |
+| PATCH | `/orders/:orderId/deliver` | Mark order delivered |
 
-### Location Tracking – `/locations`
+### Locations
 
-| Method | Endpoint | Access |
+Base route: `/api/locations`
+
+| Method | Endpoint | Description |
 |---|---|---|
-| PATCH | `/update` | Rider |
-| GET | `/track/:orderId` | Customer |
+| PATCH | `/update` | Update rider location |
+| GET | `/track/:orderId` | Track order location |
 
-### Payments – `/payments`
+### Payments
 
-| Method | Endpoint | Access |
+Base route: `/api/payments`
+
+| Method | Endpoint | Description |
 |---|---|---|
-| POST | `/create` | Customer |
-| PATCH | `/:paymentId/status` | Admin |
-| GET | `/:orderId` | Customer |
+| POST | `/create` | Create payment |
+| PATCH | `/:paymentId/status` | Update payment status |
+| GET | `/:orderId` | Get payment details |
 
-### Support – `/support`
+### Support
 
-| Method | Endpoint | Access |
+Base route: `/api/support`
+
+| Method | Endpoint | Description |
 |---|---|---|
-| POST | `/` | Customer |
-| GET | `/my-tickets` | Customer |
-| GET | `/` | Admin |
-| PATCH | `/:ticketId/status` | Admin |
+| POST | `/` | Create support ticket |
+| GET | `/my-tickets` | Get customer tickets |
+| GET | `/` | Get support tickets |
+| PATCH | `/:ticketId/status` | Update ticket status |
 
 ## Order Lifecycle
-
-Orders follow this lifecycle:
 
 ```text
 PLACED
@@ -251,53 +243,41 @@ PICKED_UP
 DELIVERED
 ```
 
-Orders may also be cancelled where permitted by the order status rules.
+Orders can also be cancelled from eligible stages. Invalid status transitions are rejected.
 
 ## Automatic Rider Dispatch
 
-When a restaurant marks an order as ready:
+1. Restaurant marks an order as ready for pickup.
+2. A dispatch job is added to the BullMQ queue.
+3. Redis manages the background job.
+4. The dispatch worker retrieves the order.
+5. Online and available riders are considered.
+6. Rider distances are calculated using the Haversine formula.
+7. The nearest eligible rider is selected.
+8. The order is assigned to the selected rider.
 
-1. The backend adds a dispatch job to BullMQ.
-2. Redis stores and manages the job.
-3. The dispatch worker processes the job.
-4. It finds online riders with available location coordinates.
-5. Riders with active orders are excluded.
-6. The Haversine formula calculates distances from the restaurant.
-7. The nearest eligible rider is assigned to the order.
+Conditional order updates help prevent duplicate assignment of the same order.
 
-Failed dispatch jobs can be retried according to the configured BullMQ retry policy.
+## Real-Time Tracking
 
-## Real-Time Order Tracking
+Socket.IO is used for real-time communication.
 
-Tomato Live uses Socket.IO for live rider tracking.
+Riders can update their location, and customers can track their orders.
 
-- Customers authenticate and join their authorized order tracking room.
-- Riders authenticate and send GPS location updates.
-- The server verifies rider assignment and order status.
-- Updated coordinates are stored in PostgreSQL.
-- Location updates are broadcast to the customer's tracking room.
+Location updates include:
 
-Socket events:
+- Rider ID
+- Latitude
+- Longitude
+- Order ID
 
-| Event | Purpose |
-|---|---|
-| `join-order` | Customer joins an authorized order room |
-| `rider-location-update` | Rider sends GPS coordinates |
-| `rider-location-updated` | Customer receives updated rider location |
-
-## Testing
-
-Run the automated test suite:
-
-```bash
-npm test
-```
-
-The project has automated tests for authentication, server health, orders, dispatch, and payments.
+The REST tracking endpoint also provides order tracking information.
 
 ## Database Models
 
-The Prisma schema includes:
+The application uses Prisma ORM with PostgreSQL.
+
+Main database models:
 
 - User
 - Restaurant
@@ -306,24 +286,86 @@ The Prisma schema includes:
 - Payment
 - SupportTicket
 
+These models maintain relationships between customers, restaurants, riders, orders, payments, and support tickets.
+
 ## Security
 
 - JWT-based authentication.
+- Password hashing using bcryptjs.
 - Role-based authorization.
-- Password hashing with bcryptjs.
-- Protected customer and rider operations.
-- Order ownership checks.
-- Environment-based secret configuration.
-- Idempotency protection for order creation.
+- Request validation using Zod.
+- Protected API routes.
+- Environment variables for sensitive configuration.
+- `.env` excluded from Git.
+
+## Testing
+
+Run automated tests:
+
+```bash
+npm test -- --runInBand
+```
+
+### Latest Test Execution
+
+| Test Suite | Result |
+|---|---|
+| Authentication | PASS |
+| Orders | PASS |
+| Dispatch | PASS |
+| Payments | PASS |
+| Server Health | PASS |
+
+Test Summary:
+
+- Test Suites: 5 passed
+- Tests: 24 passed
+- Failed: 0
+
+## Feature Implementation Status
+
+| Feature | Status |
+|---|---|
+| JWT Authentication | Implemented |
+| Role-Based Authorization | Implemented |
+| Order Creation and Idempotency | Implemented |
+| Order Lifecycle Management | Implemented |
+| Restaurant Order Management | Implemented |
+| Automatic Rider Dispatch | Implemented |
+| Nearest Rider Selection | Implemented |
+| Rider Pickup and Delivery | Implemented |
+| Real-Time Location Tracking | Implemented |
+| Payment Status Management | Implemented |
+| Customer Support Tickets | Implemented |
+
+Feature implementation status is separate from automated test coverage.
+
+## AI Usage Log
+
+ChatGPT was used as a development assistance tool during this project.
+
+AI assistance was used for:
+
+- Understanding backend architecture and API design.
+- Debugging and troubleshooting.
+- Understanding authentication and authorization.
+- Reviewing order lifecycle and dispatch logic.
+- Assistance with test execution and documentation.
+- Understanding technical decisions and trade-offs.
+
+AI-generated suggestions were reviewed, tested, and understood before being included in the project.
 
 ## Future Improvements
 
-- GPS location freshness validation.
-- Stronger concurrency control for rider assignment.
-- Automatic re-dispatch when riders become available.
-- Production-specific Socket.IO CORS configuration.
-- Centralized error handling and monitoring.
+- Improve rider assignment concurrency using atomic reservation.
+- Add advanced location indexing for faster nearby rider searches.
+- Integrate a real payment gateway.
+- Add notification services.
+- Improve monitoring and logging.
+- Add more automated integration tests.
 
 ## Project Status
 
-Tomato Live is a backend project demonstrating food-order management, asynchronous rider dispatch, and real-time delivery tracking.
+Tomato Live is a backend project demonstrating authentication, role-based access, order management, background job processing, rider dispatch, payment management, and real-time tracking.
+
+The project includes API documentation, database models, setup instructions, and automated tests.
