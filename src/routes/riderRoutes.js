@@ -30,13 +30,33 @@ const {
  *     tags: [Riders]
  *     security:
  *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - orderId
+ *               - riderId
+ *             properties:
+ *               orderId:
+ *                 type: string
+ *                 example: "04478dcf-2700-445f-b148-cb5edc27611b"
+ *               riderId:
+ *                 type: string
+ *                 example: "YOUR_RIDER_ID"
  *     responses:
  *       200:
  *         description: Rider assigned successfully
+ *       400:
+ *         description: Order ID or Rider ID missing, or rider unavailable
  *       401:
  *         description: Unauthorized
  *       403:
  *         description: Admin access required
+ *       409:
+ *         description: Order unavailable or already assigned
  */
 router.post(
     "/assign",
