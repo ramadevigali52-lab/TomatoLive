@@ -13,6 +13,48 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 /**
  * @swagger
+ * /api/payments/webhook:
+ *   post:
+ *     summary: Process signed payment webhook
+ *     tags: [Payments]
+ *     parameters:
+ *       - in: header
+ *         name: X-Signature
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: t=1700000000,v1=signature
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               id:
+ *                 type: string
+ *               type:
+ *                 type: string
+ *                 example: payment.succeeded
+ *               data:
+ *                 type: object
+ *                 properties:
+ *                   order_id:
+ *                     type: string
+ *                   amount:
+ *                     type: number
+ *     responses:
+ *       200:
+ *         description: Webhook processed successfully
+ *       401:
+ *         description: Invalid signature
+ *       404:
+ *         description: Payment not found
+ */
+router.post("/webhook", paymentController.paymentWebhook);
+
+/**
+ * @swagger
  * /api/payments/create:
  *   post:
  *     summary: Create payment for an order
@@ -28,16 +70,9 @@ const authMiddleware = require("../middleware/authMiddleware");
  *             properties:
  *               orderId:
  *                 type: string
- *                 example: "order-uuid"
  *     responses:
  *       201:
  *         description: Payment created successfully
- *       400:
- *         description: Invalid payment request
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Customer access required
  */
 router.post(
     "/create",
@@ -54,32 +89,6 @@ router.post(
  *     tags: [Payments]
  *     security:
  *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: paymentId
- *         required: true
- *         schema:
- *           type: string
- *         description: Payment ID
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               status:
- *                 type: string
- *                 enum: [SUCCESS, FAILED, REFUNDED]
- *     responses:
- *       200:
- *         description: Payment status updated
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Admin access required
- *       404:
- *         description: Payment not found
  */
 router.patch(
     "/:paymentId/status",
@@ -96,22 +105,6 @@ router.patch(
  *     tags: [Payments]
  *     security:
  *       - bearerAuth: []
- *     parameters:
- *       - in: path
- *         name: orderId
- *         required: true
- *         schema:
- *           type: string
- *         description: Order ID
- *     responses:
- *       200:
- *         description: Payment details retrieved
- *       401:
- *         description: Unauthorized
- *       403:
- *         description: Customer access required
- *       404:
- *         description: Payment not found
  */
 router.get(
     "/:orderId",

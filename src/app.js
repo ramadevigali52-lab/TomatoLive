@@ -20,7 +20,15 @@ const app = express();
 
 app.use(helmet());
 app.use(cors());
-app.use(express.json());
+
+// Preserve raw body for payment webhook signature verification
+app.use(express.json({
+    verify: (req, res, buf) => {
+        if (req.path === "/api/payments/webhook") {
+            req.rawBody = Buffer.from(buf);
+        }
+    }
+}));
 
 // =====================================
 // SWAGGER API DOCUMENTATION
