@@ -1,4 +1,5 @@
 const swaggerJsdoc = require("swagger-jsdoc");
+const path = require("path");
 
 const options = {
     definition: {
@@ -17,9 +18,18 @@ const options = {
                 url: "http://localhost:5000",
                 description: "Local development server"
             }
-        ]
+        ],
+        components: {
+            securitySchemes: {
+                bearerAuth: {
+                    type: "http",
+                    scheme: "bearer",
+                    bearerFormat: "JWT"
+                }
+            }
+        }
     },
-    apis: ["./src/routes/*.js"]
+   apis: [path.resolve(__dirname, "../routes/*.js").replace(/\\/g, "/")]
 };
 
 module.exports = swaggerJsdoc(options);

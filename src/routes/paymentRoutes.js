@@ -2,31 +2,43 @@ const express = require("express");
 const router = express.Router();
 
 const paymentController = require("../controllers/paymentController");
-
 const authMiddleware = require("../middleware/authMiddleware");
 
-// Check imported functions
-if (typeof authMiddleware.authenticateUser !== "function") {
-    throw new Error("authenticateUser middleware is missing or not exported");
-}
+/**
+ * @swagger
+ * tags:
+ *   name: Payments
+ *   description: Payment management APIs
+ */
 
-if (typeof authMiddleware.authorizeRoles !== "function") {
-    throw new Error("authorizeRoles middleware is missing or not exported");
-}
-
-if (typeof paymentController.createPayment !== "function") {
-    throw new Error("createPayment controller is missing or not exported");
-}
-
-if (typeof paymentController.updatePaymentStatus !== "function") {
-    throw new Error("updatePaymentStatus controller is missing or not exported");
-}
-
-if (typeof paymentController.getPaymentDetails !== "function") {
-    throw new Error("getPaymentDetails controller is missing or not exported");
-}
-
-// CUSTOMER: CREATE PAYMENT
+/**
+ * @swagger
+ * /api/payments/create:
+ *   post:
+ *     summary: Create payment for an order
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               orderId:
+ *                 type: string
+ *                 example: "order-uuid"
+ *     responses:
+ *       201:
+ *         description: Payment created successfully
+ *       400:
+ *         description: Invalid payment request
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Customer access required
+ */
 router.post(
     "/create",
     authMiddleware.authenticateUser,
@@ -34,7 +46,41 @@ router.post(
     paymentController.createPayment
 );
 
-// ADMIN: UPDATE PAYMENT STATUS
+/**
+ * @swagger
+ * /api/payments/{paymentId}/status:
+ *   patch:
+ *     summary: Update payment status (Admin only)
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: paymentId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Payment ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [SUCCESS, FAILED, REFUNDED]
+ *     responses:
+ *       200:
+ *         description: Payment status updated
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Admin access required
+ *       404:
+ *         description: Payment not found
+ */
 router.patch(
     "/:paymentId/status",
     authMiddleware.authenticateUser,
@@ -42,7 +88,31 @@ router.patch(
     paymentController.updatePaymentStatus
 );
 
-// CUSTOMER: GET PAYMENT DETAILS
+/**
+ * @swagger
+ * /api/payments/{orderId}:
+ *   get:
+ *     summary: Get payment details for an order
+ *     tags: [Payments]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: orderId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Order ID
+ *     responses:
+ *       200:
+ *         description: Payment details retrieved
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Customer access required
+ *       404:
+ *         description: Payment not found
+ */
 router.get(
     "/:orderId",
     authMiddleware.authenticateUser,

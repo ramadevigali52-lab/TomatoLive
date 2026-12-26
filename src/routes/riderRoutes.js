@@ -15,7 +15,29 @@ const {
     authorizeRoles
 } = require("../middleware/authMiddleware");
 
-// ADMIN - Assign rider
+/**
+ * @swagger
+ * tags:
+ *   name: Riders
+ *   description: Rider management and delivery APIs
+ */
+
+/**
+ * @swagger
+ * /api/riders/assign:
+ *   post:
+ *     summary: Assign rider to an order (Admin only)
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Rider assigned successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Admin access required
+ */
 router.post(
     "/assign",
     authenticateUser,
@@ -23,7 +45,20 @@ router.post(
     assignRider
 );
 
-// RIDER - View assigned orders
+/**
+ * @swagger
+ * /api/riders/orders:
+ *   get:
+ *     summary: Get assigned rider orders
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Rider orders retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.get(
     "/orders",
     authenticateUser,
@@ -31,7 +66,26 @@ router.get(
     getRiderOrders
 );
 
-// RIDER - View offers
+/**
+ * @swagger
+ * /api/riders/{id}/offers:
+ *   get:
+ *     summary: Get rider delivery offers
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Rider offers retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.get(
     "/:id/offers",
     authenticateUser,
@@ -39,7 +93,31 @@ router.get(
     getRiderOffers
 );
 
-// RIDER - Accept offer
+/**
+ * @swagger
+ * /api/riders/{id}/offers/{offerId}/accept:
+ *   post:
+ *     summary: Accept rider delivery offer
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: offerId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Offer accepted successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.post(
     "/:id/offers/:offerId/accept",
     authenticateUser,
@@ -47,7 +125,26 @@ router.post(
     acceptRiderOffer
 );
 
-// RIDER - Pickup order
+/**
+ * @swagger
+ * /api/riders/orders/{orderId}/pickup:
+ *   patch:
+ *     summary: Mark order as picked up
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: orderId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Order picked up successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.patch(
     "/orders/:orderId/pickup",
     authenticateUser,
@@ -55,7 +152,26 @@ router.patch(
     pickupOrder
 );
 
-// RIDER - Complete delivery
+/**
+ * @swagger
+ * /api/riders/orders/{orderId}/deliver:
+ *   patch:
+ *     summary: Complete order delivery
+ *     tags: [Riders]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: orderId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Delivery completed successfully
+ *       401:
+ *         description: Unauthorized
+ */
 router.patch(
     "/orders/:orderId/deliver",
     authenticateUser,
