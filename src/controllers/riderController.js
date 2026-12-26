@@ -4,19 +4,16 @@ const prisma = require("../config/database");
 // GET LOGGED-IN RIDER
 // =====================================
 
-const getLoggedInRider = async (req, res) => {
-    const rider = await prisma.rider.findUnique({
+const getLoggedInRider = async (req) => {
+    return prisma.rider.findUnique({
         where: {
             phone: req.user.phone
         }
     });
-
-    return rider;
 };
 
-
 // =====================================
-// 1. ADMIN - ASSIGN RIDER TO ORDER
+// 1. ADMIN - ASSIGN RIDER
 // =====================================
 
 const assignRider = async (req, res) => {
@@ -30,52 +27,20 @@ const assignRider = async (req, res) => {
             });
         }
 
-        const order = await prisma.order.findUnique({
-            where: { id: orderId }
-        });
-
-        if (!order) {
-            return res.status(404).json({
-                success: false,
-                message: "Order not found"
-            });
-        }
-
-        if (order.status !== "READY_FOR_PICKUP") {
-            return res.status(400).json({
-                success: false,
-                message: "Rider can only be assigned when order is READY_FOR_PICKUP"
-            });
-        }
-
-        if (order.riderId) {
-            return res.status(400).json({
-                success: false,
-                message: "A rider is already assigned to this order"
-            });
-        }
-
         const rider = await prisma.rider.findUnique({
             where: { id: riderId }
         });
 
-        if (!rider) {
-            return res.status(404).json({
-                success: false,
-                message: "Rider not found"
-            });
-        }
-
-        if (!rider.isOnline) {
+        if (!rider || !rider.isOnline) {
             return res.status(400).json({
                 success: false,
-                message: "Rider is currently offline"
+                message: "Rider not found or offline"
             });
         }
 
-        const activeOrder = await prisma.order.findFirst({
+        const activeOrders = await prisma.order.count({
             where: {
-                riderId: riderId,
+                riderId,
                 status: {
                     in: [
                         "PLACED",
@@ -88,10 +53,10 @@ const assignRider = async (req, res) => {
             }
         });
 
-        if (activeOrder) {
+        if (activeOrders >= rider.capacity) {
             return res.status(400).json({
                 success: false,
-                message: "Rider already has an active order"
+                message: "Rider capacity is full"
             });
         }
 
@@ -102,14 +67,14 @@ const assignRider = async (req, res) => {
                 status: "READY_FOR_PICKUP"
             },
             data: {
-                riderId: riderId
+                riderId
             }
         });
 
         if (result.count === 0) {
             return res.status(409).json({
                 success: false,
-                message: "Order assignment failed. Please try again."
+                message: "Order unavailable or already assigned"
             });
         }
 
@@ -132,7 +97,6 @@ const assignRider = async (req, res) => {
         });
     }
 };
-
 
 // =====================================
 // 2. RIDER - VIEW ASSIGNED ORDERS
@@ -184,16 +148,12 @@ const getRiderOrders = async (req, res) => {
     }
 };
 
-
 // =====================================
 // 3. RIDER - PICKUP ORDER
-// READY_FOR_PICKUP -> PICKED_UP
 // =====================================
 
 const pickupOrder = async (req, res) => {
     try {
-        const { orderId } = req.params;
-
         const rider = await getLoggedInRider(req);
 
         if (!rider) {
@@ -202,6 +162,8 @@ const pickupOrder = async (req, res) => {
                 message: "Rider profile not found"
             });
         }
+
+        const { orderId } = req.params;
 
         const result = await prisma.order.updateMany({
             where: {
@@ -217,7 +179,7 @@ const pickupOrder = async (req, res) => {
         if (result.count === 0) {
             return res.status(400).json({
                 success: false,
-                message: "Order not found, not assigned to you, or not ready for pickup"
+                message: "Order not assigned to you or not ready"
             });
         }
 
@@ -238,16 +200,12 @@ const pickupOrder = async (req, res) => {
     }
 };
 
-
 // =====================================
 // 4. RIDER - COMPLETE DELIVERY
-// PICKED_UP -> DELIVERED
 // =====================================
 
 const completeDelivery = async (req, res) => {
     try {
-        const { orderId } = req.params;
-
         const rider = await getLoggedInRider(req);
 
         if (!rider) {
@@ -256,6 +214,8 @@ const completeDelivery = async (req, res) => {
                 message: "Rider profile not found"
             });
         }
+
+        const { orderId } = req.params;
 
         const result = await prisma.order.updateMany({
             where: {
@@ -271,7 +231,7 @@ const completeDelivery = async (req, res) => {
         if (result.count === 0) {
             return res.status(400).json({
                 success: false,
-                message: "Order not found, not assigned to you, or not picked up"
+                message: "Order not assigned to you or not picked up"
             });
         }
 
@@ -292,14 +252,201 @@ const completeDelivery = async (req, res) => {
     }
 };
 
+// =====================================
+// 5. RIDER - VIEW AVAILABLE OFFERS
+// =====================================
+
+const getRiderOffers = async (req, res) => {
+    try {
+        const rider = await getLoggedInRider(req);
+
+        if (!rider || rider.id !== req.params.id) {
+            return res.status(404).json({
+                success: false,
+                message: "Rider profile not found"
+            });
+        }
+
+        await prisma.riderOffer.updateMany({
+            where: {
+                riderId: rider.id,
+                status: "PENDING",
+                expiresAt: {
+                    lte: new Date()
+                }
+            },
+            data: {
+                status: "EXPIRED"
+            }
+        });
+
+        const offers = await prisma.riderOffer.findMany({
+            where: {
+                riderId: rider.id,
+                status: "PENDING",
+                expiresAt: {
+                    gt: new Date()
+                }
+            },
+            select: {
+                id: true,
+                orderId: true
+            },
+            orderBy: {
+                createdAt: "desc"
+            }
+        });
+
+        return res.status(200).json({
+            offers: offers.map(offer => ({
+                offer_id: offer.id,
+                order_id: offer.orderId
+            }))
+        });
+
+    } catch (error) {
+        console.error("Get Rider Offers Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
 
 // =====================================
-// EXPORT CONTROLLERS
+// 6. RIDER - ACCEPT OFFER
+// =====================================
+
+const acceptRiderOffer = async (req, res) => {
+    try {
+        const rider = await getLoggedInRider(req);
+
+        if (!rider || rider.id !== req.params.id) {
+            return res.status(404).json({
+                success: false,
+                message: "Rider profile not found"
+            });
+        }
+
+        const { offerId } = req.params;
+
+        const result = await prisma.$transaction(async (tx) => {
+            const offer = await tx.riderOffer.findFirst({
+                where: {
+                    id: offerId,
+                    riderId: rider.id,
+                    status: "PENDING",
+                    expiresAt: {
+                        gt: new Date()
+                    }
+                }
+            });
+
+            if (!offer) {
+                throw new Error("OFFER_UNAVAILABLE");
+            }
+
+            const activeOrders = await tx.order.count({
+                where: {
+                    riderId: rider.id,
+                    status: {
+                        in: [
+                            "PLACED",
+                            "CONFIRMED",
+                            "PREPARING",
+                            "READY_FOR_PICKUP",
+                            "PICKED_UP"
+                        ]
+                    }
+                }
+            });
+
+            if (activeOrders >= rider.capacity) {
+                throw new Error("RIDER_CAPACITY_FULL");
+            }
+
+            const assigned = await tx.order.updateMany({
+                where: {
+                    id: offer.orderId,
+                    riderId: null,
+                    status: "READY_FOR_PICKUP"
+                },
+                data: {
+                    riderId: rider.id
+                }
+            });
+
+            if (assigned.count === 0) {
+                throw new Error("ORDER_ALREADY_ASSIGNED");
+            }
+
+            await tx.riderOffer.update({
+                where: {
+                    id: offerId
+                },
+                data: {
+                    status: "ACCEPTED",
+                    respondedAt: new Date()
+                }
+            });
+
+            await tx.riderOffer.updateMany({
+                where: {
+                    orderId: offer.orderId,
+                    id: {
+                        not: offerId
+                    },
+                    status: "PENDING"
+                },
+                data: {
+                    status: "EXPIRED"
+                }
+            });
+
+            return offer;
+
+        }, {
+            isolationLevel: "Serializable"
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Offer accepted successfully",
+            orderId: result.orderId,
+            riderId: rider.id
+        });
+
+    } catch (error) {
+        if (
+            error.message === "OFFER_UNAVAILABLE" ||
+            error.message === "RIDER_CAPACITY_FULL" ||
+            error.message === "ORDER_ALREADY_ASSIGNED"
+        ) {
+            return res.status(409).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        console.error("Accept Rider Offer Error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal server error"
+        });
+    }
+};
+
+// =====================================
+// EXPORT ALL CONTROLLERS
 // =====================================
 
 module.exports = {
     assignRider,
     getRiderOrders,
     pickupOrder,
-    completeDelivery
+    completeDelivery,
+    getRiderOffers,
+    acceptRiderOffer
 };

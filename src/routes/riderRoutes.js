@@ -1,25 +1,21 @@
 const express = require("express");
 const router = express.Router();
 
-// Import Rider Controllers
 const {
     assignRider,
     getRiderOrders,
     pickupOrder,
-    completeDelivery
+    completeDelivery,
+    getRiderOffers,
+    acceptRiderOffer
 } = require("../controllers/riderController");
 
-// Import Authentication Middleware
 const {
     authenticateUser,
     authorizeRoles
 } = require("../middleware/authMiddleware");
 
-// =====================================
-// ADMIN - ASSIGN RIDER TO ORDER
-// POST /api/riders/assign
-// =====================================
-
+// ADMIN - Assign rider
 router.post(
     "/assign",
     authenticateUser,
@@ -27,11 +23,7 @@ router.post(
     assignRider
 );
 
-// =====================================
-// RIDER - VIEW ASSIGNED ORDERS
-// GET /api/riders/orders
-// =====================================
-
+// RIDER - View assigned orders
 router.get(
     "/orders",
     authenticateUser,
@@ -39,11 +31,23 @@ router.get(
     getRiderOrders
 );
 
-// =====================================
-// RIDER - PICKUP ORDER
-// PATCH /api/riders/orders/:orderId/pickup
-// =====================================
+// RIDER - View offers
+router.get(
+    "/:id/offers",
+    authenticateUser,
+    authorizeRoles("RIDER"),
+    getRiderOffers
+);
 
+// RIDER - Accept offer
+router.post(
+    "/:id/offers/:offerId/accept",
+    authenticateUser,
+    authorizeRoles("RIDER"),
+    acceptRiderOffer
+);
+
+// RIDER - Pickup order
 router.patch(
     "/orders/:orderId/pickup",
     authenticateUser,
@@ -51,20 +55,12 @@ router.patch(
     pickupOrder
 );
 
-// =====================================
-// RIDER - COMPLETE DELIVERY
-// PATCH /api/riders/orders/:orderId/deliver
-// =====================================
-
+// RIDER - Complete delivery
 router.patch(
     "/orders/:orderId/deliver",
     authenticateUser,
     authorizeRoles("RIDER"),
     completeDelivery
 );
-
-// =====================================
-// EXPORT ROUTER
-// =====================================
 
 module.exports = router;

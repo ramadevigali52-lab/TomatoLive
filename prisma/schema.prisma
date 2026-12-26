@@ -30,6 +30,13 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum RiderOfferStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REJECTED
+}
+
 model User {
   id        String   @id @default(uuid())
   name      String
@@ -65,9 +72,11 @@ model Rider {
   latitude  Float?
   longitude Float?
   isOnline  Boolean  @default(false)
+  capacity  Int      @default(2)
   createdAt DateTime @default(now())
 
   orders Order[]
+  offers RiderOffer[]
 }
 
 model Order {
@@ -88,6 +97,7 @@ model Order {
   rider          Rider?          @relation(fields: [riderId], references: [id])
   payment        Payment?
   supportTickets SupportTicket[]
+  offers         RiderOffer[]
 }
 
 model Payment {
@@ -112,4 +122,20 @@ model SupportTicket {
 
   order    Order @relation(fields: [orderId], references: [id])
   customer User  @relation(fields: [customerId], references: [id])
+}
+
+model RiderOffer {
+  id          String           @id @default(uuid())
+  orderId     String
+  riderId     String
+  status      RiderOfferStatus @default(PENDING)
+  expiresAt   DateTime
+  createdAt   DateTime         @default(now())
+  respondedAt DateTime?
+
+  order Order @relation(fields: [orderId], references: [id])
+  rider Rider @relation(fields: [riderId], references: [id])
+
+  @@index([riderId, status])
+  @@index([orderId, status])
 }
